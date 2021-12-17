@@ -16,6 +16,7 @@ The rest client gives access to the Rest endpoint of the API. Rest endpoints are
 This rest client has 2 different API clients, the `SpotApi` and the `FuturesApi`, each offering their own set of endpoints.
 *Requesting ticker info on the spot API*
 ````C#
+var client = new KucoinClient();
 var tickersResult = kucoinClient.SpotApi.ExchangeData.GetTickersAsync();
 ````
 
@@ -94,6 +95,8 @@ await kucoinSocketClient.SpotStreams.SubscribeToAllTickerUpdatesAsync(updateData
 
 All updates are wrapped in a `DataEvent<>` object, which contain a `Timestamp`, `OriginalData`, `Topic`, and a `Data` property. The `Timestamp` is the timestamp when the data was received (not send!). `OriginalData` will contain the originally received data if this has been enabled in the client options. `Topic` will contain the topic of the update, which is typically the symbol or asset the update is for. The `Data` property contains the received update data.
 
+*[WARNING] Do not use `using` statements in combination with constructing a `SocketClient`. Doing so will dispose the `SocketClient` instance when the subscription is done, which will result in the connection getting closed. Instead assign the socket client to a variable outside of the method scope.*
+
 ### Processing subscribe responses
 Subscribing to a stream will return a `CallResult<UpdateSubscription>` object. This should be checked for success the same was as the [rest client](#processing-request-responses). The `UpdateSubscription` object can be used to listen for connection events of the socket connection. 
 ````C#
@@ -114,4 +117,38 @@ subscriptionResult.Data.ConnectionRestored += (time) =>
 };
 
 ````
+
+### Unsubscribing
+When no longer interested in specific updates there are a few ways to unsubscribe. 
+
+**Close subscription**
+Subscribing to an update stream will respond with an `UpdateSubscription` object. You can call the `CloseAsync()` method on this to no longer receive updates from that subscription:
+````C#
+var subscriptionResult = await kucoinSocketClient.SpotStreams.SubscribeToAllTickerUpdatesAsync(DataHandler);
+await subscriptionResult.Data.CloseAsync();
+````
+
+**Cancellation token**
+Passing in a `CancellationToken` as parameter in the subscribe method will allow you to cancel subscriptions by canceling the token. This can be useful when you need to cancel some streams but not others. In this example, both `BTC-USDT` and `ETH-USDT` streams get canceled, while the `KCS-USDT` stream remains active.
+````C#
+var cts = new CancellationTokenSource();
+var subscriptionResult1 = await kucoinSocketClient.SpotStreams.SubscribeToTickerUpdatesAsync("BTC-USDT", DataHandler, cts.Token);
+var subscriptionResult2 = await kucoinSocketClient.SpotStreams.SubscribeToTickerUpdatesAsync("ETH-USDT", DataHandler, cts.Token);
+var subscriptionResult3 = await kucoinSocketClient.SpotStreams.SubscribeToTickerUpdatesAsync("KCS-USDT", DataHandler);
+Console.ReadLine();
+cts.Cancel();
+````
+
+**Client unsubscribe**
+Subscriptions can also be closed by calling the `UnsubscribeAsync` method on the client, while providing either the `UpdateSubscription` object or the subscription id:
+````C#
+var subscriptionResult = await kucoinSocketClient.SpotStreams.SubscribeToTickerUpdatesAsync("BTC-USDT", DataHandler);
+await kucoinSocketClient.UnsubscribeAsync(subscriptionResult.Data);
+// OR
+await kucoinSocketClient.UnsubscribeAsync(subscriptionResult.Data.Id);
+````
+
+When you need to unsubscribe all current subscriptions on a client you can call `UnsubscribeAllAsync` on the client to unsubscribe all streams and close all connections.
+
+
 
