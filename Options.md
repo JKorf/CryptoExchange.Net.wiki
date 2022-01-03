@@ -41,13 +41,13 @@ var client = new BinanceClient(new BinanceClientOptions
 
 ````
 
-The client instance will have the following options:
+The client instance will have the following options:  
 `LogLevel = Debug`  
 `OutputOriginalData = true`  
 `ApiCredentials = set`  
 
 ## Api options
-The options are divided in two categories. The basic options, which will apply to everything the client does, and the Api options, which is limited to the specific API client (see XXXclients).
+The options are divided in two categories. The basic options, which will apply to everything the client does, and the Api options, which is limited to the specific API client (see [Clients](https://github.com/JKorf/CryptoExchange.Net/wiki/Clients)).
 
 ````C#
 
