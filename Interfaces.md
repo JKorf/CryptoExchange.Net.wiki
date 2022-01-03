@@ -1,2 +1,5 @@
-## IExchangeClient
+## ISpotClient
 TODO 
+
+## IFuturesClient
+TODO

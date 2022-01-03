@@ -1,4 +1,4 @@
-The library offers extensive logging, for which you can supply your own logging implementation. The logging can be configured via the client options (see XXX). The examples here are using the `BinanceClient` but they should be the same for each implementation.
+The library offers extensive logging, for which you can supply your own logging implementation. The logging can be configured via the client options (see [Client options](https://github.com/JKorf/CryptoExchange.Net/wiki/Options)). The examples here are using the `BinanceClient` but they should be the same for each implementation.
 
 Logging is based on the `Microsoft.Extensions.Logging.ILogger` interface. This should provide ease of use when connecting the library logging to your existing logging implementation.
 
@@ -6,7 +6,16 @@ Logging is based on the `Microsoft.Extensions.Logging.ILogger` interface. This s
 To make the CryptoExchange.Net logging write to the Serilog logger you can use the following methods, depending on the type of project you're using. The following examples assume that the `Serilog.Sinks.Console` package is already installed.
 
 #### Dotnet hosting
-With for example an ASP.Net Core or Blazor project the logging can be added to the dependency container, which you can then use to inject it into the client. Make sure to install the `Serilog.AspNetCore` package (https://github.com/serilog/serilog-aspnetcore). Adding `UseSerilog()` in the `CreateHostBuilder` will add the Serilog logging implementation as an ILogger which you can inject into implementations.
+
+With for example an ASP.Net Core or Blazor project the logging can be added to the dependency container, which you can then use to inject it into the client. Make sure to install the `Serilog.AspNetCore` package (https://github.com/serilog/serilog-aspnetcore).
+
+<Details>
+<Summary>
+<b>Using ILogger injection</b>
+
+</Summary>
+<BlockQuote>
+Adding `UseSerilog()` in the `CreateHostBuilder` will add the Serilog logging implementation as an ILogger which you can inject into implementations.
 
 *Configuring Serilog as ILogger:*
 ````C#
@@ -51,6 +60,72 @@ public class BinanceDataProvider
 }
 
 ````
+
+</BlockQuote>
+</Details>
+
+<Details>
+<Summary>
+<b>Using Add[Library] extension method</b>
+
+</Summary>
+<BlockQuote>
+When using the `Add[Library]` extension method, for instance `AddBinance()`, there is a small issue that there is no available `ILogger<>` yet when adding the library. This can be solved as follows:
+
+*Configuring Serilog as ILogger:*
+````C#
+
+public static void Main(string[] args)
+{
+	Log.Logger = new LoggerConfiguration()
+		.MinimumLevel.Debug()
+		.WriteTo.Console()
+		.CreateLogger();
+
+	CreateHostBuilder(args).Build().Run();
+}
+
+public static IHostBuilder CreateHostBuilder(string[] args) =>
+	Host.CreateDefaultBuilder(args)
+		.ConfigureWebHostDefaults(webBuilder =>
+		{
+			webBuilder.UseStartup(
+				context => new Startup(context.Configuration, LoggerFactory.Create(config => config.AddSerilog()) )); // <- this allows us to use ILoggerFactory in the Startup.cs
+		});
+				
+````
+
+
+*Injecting ILogger:*
+````C#
+
+public class Startup
+{
+	private ILoggerFactory _loggerFactory;
+
+	public Startup(IConfiguration configuration, ILoggerFactory loggerFactory)
+	{
+		Configuration = configuration;
+		_loggerFactory = loggerFactory;
+	}
+	
+	/* .. rest of class .. */
+	
+	public void ConfigureServices(IServiceCollection services)
+	{
+		services.AddBinance((restClientOptions, socketClientOptions) => {
+			// Point the logging to use the ILogger configuration
+			restClientOptions.LogWriters = new List<ILogger> { _loggerFactory.CreateLogger<IBinanceClient>() };
+		});
+		
+		// Rest of service registrations
+	}
+}
+
+````
+
+</BlockQuote>
+</Details>
 
 #### Console application
 If you don't have a dependency injection service available because you are for example working on a simple console application you can use a slightly different approach.  

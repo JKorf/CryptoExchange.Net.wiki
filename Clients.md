@@ -151,4 +151,34 @@ await kucoinSocketClient.UnsubscribeAsync(subscriptionResult.Data.Id);
 When you need to unsubscribe all current subscriptions on a client you can call `UnsubscribeAllAsync` on the client to unsubscribe all streams and close all connections.
 
 
+## Dependency injection
+Each library offers a `Add[Library]` extension method for `IServiceCollection`, which allows you to add the clients to the service collection. It also provides a callback for setting the client options. See this example for adding the `BinanceClient`:
+````C#
+public void ConfigureServices(IServiceCollection services)
+{
+	services.AddBinance((restClientOptions, socketClientOptions) => {
+		restClientOptions.ApiCredentials = new ApiCredentials("KEY", "SECRET");
+		restClientOptions.LogLevel = LogLevel.Trace;
 
+		socketClientOptions.ApiCredentials = new ApiCredentials("KEY", "SECRET");
+	});
+}
+````
+Doing client registration this way will add the `IBinanceClient` as a transient service, and the `IBinanceSocketClient` as a scoped service.
+
+Alternatively, the clients can be registered manually:
+````C#
+BinanceClient.SetDefaultOptions(new BinanceClientOptions
+{
+	ApiCredentials = new ApiCredentials("KEY", "SECRET"),
+	LogLevel = LogLevel.Trace
+});
+
+BinanceSocketClient.SetDefaultOptions(new BinanceSocketClientOptions
+{
+	ApiCredentials = new ApiCredentials("KEY", "SECRET"),
+});
+
+services.AddTransient<IBinanceClient, BinanceClient>();
+services.AddScoped<IBinanceSocketClient, BinanceSocketClient>();
+````
